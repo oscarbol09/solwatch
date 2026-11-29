@@ -126,10 +126,12 @@ npm run demo -- --live 9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin --cluster ma
 
 ## Production Deployment (Docker Compose)
 
-1. Copy and configure environment variables:
+1. Copy and configure environment variables. `API_TOKEN` is not optional here: `docker-compose.yml` sets `HOST` to `0.0.0.0`, and the server refuses to start with an empty token (`API_TOKEN is required when HOST is bound beyond loopback`). Generate one of at least 32 characters and put it in `.env`:
 
    ```bash
    cp .env.example .env
+   openssl rand -hex 24   # 48 characters
+   # paste the value as API_TOKEN= in .env
    ```
 
 2. Start the container with Docker Compose (runs as isolated non-root user `10001:10001` with read-only root filesystem and `tmpfs`):
