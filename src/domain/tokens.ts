@@ -118,16 +118,24 @@ export function formatDisplaySol(lamports: bigint, maxFractionDigits = 4): strin
 }
 
 export function formatUsdValue(usd: number): string {
-  if (!Number.isFinite(usd) || usd <= 0) {
+  if (!Number.isFinite(usd) || usd === 0) {
     return "$0.00";
   }
-  if (usd < 0.01) {
-    return "<$0.01";
+  const sign = usd < 0 ? "-" : "";
+  const abs = Math.abs(usd);
+  if (abs < 0.01) {
+    return `${sign}<$0.01`;
   }
-  if (usd >= 1_000_000) {
-    return `$${(usd / 1_000_000).toFixed(2)}M`;
+  if (abs >= 1_000_000_000_000) {
+    return `${sign}$${(abs / 1_000_000_000_000).toFixed(2)}T`;
   }
-  return `$${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (abs >= 1_000_000_000) {
+    return `${sign}$${(abs / 1_000_000_000).toFixed(2)}B`;
+  }
+  if (abs >= 1_000_000) {
+    return `${sign}$${(abs / 1_000_000).toFixed(2)}M`;
+  }
+  return `${sign}$${abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export function parseSolToLamports(input: string): bigint {

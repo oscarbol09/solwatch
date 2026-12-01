@@ -142,6 +142,7 @@ async function main(): Promise<void> {
       store,
       rpcPort: rpcClient,
       dispatcher,
+      cluster: config.solanaCluster,
       logger,
       tokenEnricher,
       maxWatchedWallets: config.maxWatchedWallets,

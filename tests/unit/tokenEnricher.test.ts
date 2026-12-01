@@ -40,7 +40,7 @@ describe("display formatting, USD rule evaluation, and JupiterTokenEnricher", ()
     expect(formatDisplayUnits(0n, 9, 4)).toBe("0");
 
     expect(formatUsdValue(0)).toBe("$0.00");
-    expect(formatUsdValue(-5)).toBe("$0.00");
+    expect(formatUsdValue(-5)).toBe("-$5.00");
     expect(formatUsdValue(0.004)).toBe("<$0.01");
     expect(formatUsdValue(1_234.56)).toBe("$1,234.56");
     expect(formatUsdValue(2_500_000)).toBe("$2.50M");
