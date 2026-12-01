@@ -11,6 +11,7 @@ import {
   parseTxSignature,
   parseWalletAddress,
   type RuleId,
+  type SolanaCluster,
   type TxSignature,
   type WalletAddress,
   type WatchedWallet,
@@ -115,6 +116,7 @@ export type MonitorServiceOptions = {
   readonly store: SqliteStore;
   readonly rpcPort: SolanaRpcPort;
   readonly dispatcher: AlertDispatcher;
+  readonly cluster?: SolanaCluster | undefined;
   readonly logger: AppLogger;
   readonly watchControl?: WalletWatchControl | undefined;
   readonly tokenEnricher?: TokenEnricherPort | undefined;
@@ -158,6 +160,7 @@ export class MonitorService {
   private readonly store: SqliteStore;
   private readonly rpcPort: SolanaRpcPort;
   private readonly dispatcher: AlertDispatcher;
+  private readonly cluster: SolanaCluster;
   private readonly logger: AppLogger;
   private readonly cooldownStore: CooldownStore;
   private readonly nowMs: () => number;
@@ -200,6 +203,7 @@ export class MonitorService {
     this.store = options.store;
     this.rpcPort = options.rpcPort;
     this.dispatcher = options.dispatcher;
+    this.cluster = options.cluster ?? "mainnet-beta";
     this.logger = options.logger;
     this.cooldownStore = new SqliteCooldownStore(this.store);
     this.nowMs = options.nowMs ?? Date.now;
@@ -390,7 +394,7 @@ export class MonitorService {
       eventKind: enriched.event.kind,
       summary: summarizeEvent(enriched.event, enriched.estimatedUsd),
       estimatedUsd: enriched.estimatedUsd,
-      explorerUrl: solscanTxUrl(enriched.event.signature, "mainnet-beta"),
+      explorerUrl: solscanTxUrl(enriched.event.signature, this.cluster),
       results: tracked.results,
       source: "test",
     });
@@ -966,7 +970,7 @@ export class MonitorService {
       eventKind: enrichedEvent.kind,
       summary: summarizeEvent(enrichedEvent, estimatedUsd),
       estimatedUsd,
-      explorerUrl: solscanTxUrl(enrichedEvent.signature, "mainnet-beta"),
+      explorerUrl: solscanTxUrl(enrichedEvent.signature, this.cluster),
       ...(eventMint !== undefined ? { mint: eventMint } : {}),
       results,
       source,

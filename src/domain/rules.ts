@@ -99,8 +99,7 @@ function evaluateSingleRule(
     rule.minUsd !== undefined &&
     rule.minUsd !== null &&
     rule.minUsd > 0 &&
-    estimatedUsd !== null &&
-    estimatedUsd < rule.minUsd
+    (estimatedUsd === null || !Number.isFinite(estimatedUsd) || estimatedUsd < rule.minUsd)
   ) {
     return "below_min_usd";
   }

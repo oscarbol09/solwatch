@@ -226,6 +226,7 @@ function createReplayService(options: { readonly cluster: SolanaCluster }) {
     store,
     rpcPort: fixtureRpc,
     dispatcher,
+    cluster: options.cluster,
     logger,
   });
 
@@ -368,7 +369,7 @@ async function runLiveDemo(rawWallet: string, args: readonly string[]): Promise<
   const rpcPort = new SolanaRpcClient(config.solanaRpcUrl, {
     commitment: config.solanaCommitment,
   });
-  const service = new MonitorService({ store, rpcPort, dispatcher, logger });
+  const service = new MonitorService({ store, rpcPort, dispatcher, cluster, logger });
   service.ensureDefaultGlobalRule({
     minSolLamports,
     defaultMinUsd: config.minUsdAlert,

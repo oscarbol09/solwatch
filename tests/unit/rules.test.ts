@@ -41,6 +41,81 @@ function makeRule(overrides: Partial<AlertRule> = {}): AlertRule {
 }
 
 describe("alert rules engine and cooldowns", () => {
+  describe("minimum USD thresholds", () => {
+    const events = [
+      makeIncomingSolTx(),
+      makeSplUsdcTransferTx(),
+      makeToken2022DustTx(),
+      makeJupiterSwapTx(),
+      makeRaydiumTokenToTokenSwapTx(),
+      makeProgramOnlyTx(),
+    ].map((tx) => classifyParsedTransaction(tx, watched));
+
+    for (const event of events) {
+      describe(`${event.kind} USD filtering (${event.signature})`, () => {
+        it.each([
+          [null, false],
+          [99.99, false],
+          [100, true],
+          [150, true],
+          [0, false],
+          [-1, false],
+          [Number.NaN, false],
+          [Number.POSITIVE_INFINITY, false],
+          [Number.NEGATIVE_INFINITY, false],
+        ] as const)("evaluates a 100 USD threshold with valuation %s", (estimatedUsd, matched) => {
+          const rule = makeRule({ minUsd: 100 });
+          expect(
+            evaluateAlertRules(event, [rule], new CooldownTracker(), 1_000, estimatedUsd),
+          ).toEqual({
+            matched,
+            matchedRuleId: matched ? rule.id : null,
+            reason: matched ? "matched" : "below_min_usd",
+          });
+        });
+
+        it("rejects an omitted or undefined valuation with an active threshold", () => {
+          const rule = makeRule({ minUsd: 100 });
+          const tracker = new CooldownTracker();
+          const rejected = { matched: false, matchedRuleId: null, reason: "below_min_usd" };
+          expect(evaluateAlertRules(event, [rule], tracker, 1_000)).toEqual(rejected);
+          expect(evaluateAlertRules(event, [rule], tracker, 1_000, undefined)).toEqual(rejected);
+        });
+
+        it.each([{}, { minUsd: undefined }, { minUsd: null }, { minUsd: 0 }])(
+          "preserves unresolved valuations when the threshold is disabled: %j",
+          (overrides) => {
+            const rule = makeRule(overrides);
+            expect(evaluateAlertRules(event, [rule], new CooldownTracker(), 1_000, null)).toEqual({
+              matched: true,
+              matchedRuleId: rule.id,
+              reason: "matched",
+            });
+          },
+        );
+      });
+    }
+
+    it.each([makeSplUsdcTransferTx(), makeRaydiumTokenToTokenSwapTx()])(
+      "preserves mint filters for eligible priced transfers and swaps",
+      (tx) => {
+        const event = classifyParsedTransaction(tx, watched);
+        const tracker = new CooldownTracker();
+        const evaluate = (overrides: Partial<AlertRule>) =>
+          evaluateAlertRules(event, [makeRule({ minUsd: 100, ...overrides })], tracker, 1_000, 150);
+
+        expect(evaluate({ mintAllowlist: [USDC_MINT] }).reason).toBe("matched");
+        expect(evaluate({ mintAllowlist: [parseMintAddress(CUSTOM_UNKNOWN_MINT)] }).reason).toBe(
+          "mint_not_in_allowlist",
+        );
+        expect(evaluate({ mintDenylist: [USDC_MINT] }).reason).toBe("mint_denylisted");
+        expect(evaluate({ mintAllowlist: [USDC_MINT], mintDenylist: [USDC_MINT] }).reason).toBe(
+          "mint_denylisted",
+        );
+      },
+    );
+  });
+
   it("filters SOL transfers against minSolLamports threshold", () => {
     const tracker = new CooldownTracker();
     const solIn = classifyParsedTransaction(makeIncomingSolTx(), watched); // 2.5 SOL
