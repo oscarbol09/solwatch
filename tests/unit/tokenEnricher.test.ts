@@ -67,8 +67,12 @@ describe("display formatting, USD rule evaluation, and JupiterTokenEnricher", ()
     expect(lowUsd.reason).toBe("below_min_usd");
 
     expect(evaluateAlertRules(solIn, [rule], tracker, 1_000, 250).matched).toBe(true);
-    // Missing USD price does not drop transaction
-    expect(evaluateAlertRules(solIn, [rule], tracker, 1_000, null).matched).toBe(true);
+    // Missing USD price cannot satisfy an active minimum threshold.
+    expect(evaluateAlertRules(solIn, [rule], tracker, 1_000, null)).toEqual({
+      matched: false,
+      matchedRuleId: null,
+      reason: "below_min_usd",
+    });
   });
 
   it("enriches SOL transfers, unknown SPL mints, and DEX swaps via SQLite-cached Jupiter APIs", async () => {
