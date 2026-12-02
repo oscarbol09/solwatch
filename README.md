@@ -142,6 +142,8 @@ npm run demo -- --live 9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin --cluster ma
 
 3. Verify service health and register a wallet:
 
+   Editing `.env` does not export `API_TOKEN` into your shell: in the `curl` below `${API_TOKEN}` is a shell variable, so either export it first (`set -a; source .env; set +a`, or `export API_TOKEN=<value>`) or inline the token directly in the `Authorization` header.
+
    ```bash
    # Verify health and readiness probes
    curl http://localhost:3000/healthz
@@ -185,6 +187,8 @@ Enable Telegram management by configuring `TELEGRAM_BOT_TOKEN`, `TELEGRAM_INTERA
 ## HTTP REST API & Control Plane
 
 When binding `HOST` beyond loopback (`0.0.0.0`), `API_TOKEN` (>= 32 characters) is mandatory.
+
+For local, non-production testing only, setting `ALLOW_UNAUTHENTICATED_API=true` lets the server start without a token on a non-loopback host. This is a development escape hatch: it works only when `NODE_ENV` is anything other than `production`. The Docker image always sets `NODE_ENV=production` (`Dockerfile`), so this flag can never bypass authentication in the container — use it only when running straight from source.
 
 | Endpoint                       |  Method  |      Auth      | Description                                                      |
 | :----------------------------- | :------: | :------------: | :--------------------------------------------------------------- |
