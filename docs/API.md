@@ -226,6 +226,7 @@ Convenience endpoint to block a token mint across all rules.
 ### `GET /api/events/stream`
 
 Establishes a real-time event stream push for live browser dashboards and terminal tailers.
+Transaction and test-alert links use the configured `SOLANA_CLUSTER`.
 
 - **Auth:** Bearer Token (or `?token=<API_TOKEN>` query parameter for EventSource compatibility)
 - **Headers:** `Content-Type: text/event-stream`

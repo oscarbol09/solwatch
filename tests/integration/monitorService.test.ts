@@ -81,6 +81,43 @@ describe("MonitorService", () => {
     }
   });
 
+  it.each([
+    { name: "configured devnet", cluster: "devnet", suffix: "?cluster=devnet" },
+    { name: "default mainnet", cluster: undefined, suffix: "" },
+  ] as const)("uses $name in live and test alert stream links", async ({ cluster, suffix }) => {
+    const store = trackStore(new SqliteStore(":memory:"));
+    const logger = createLogger("silent");
+    const service = new MonitorService({
+      store,
+      rpcPort: makeFakeRpc(new Map([[sigIn, makeIncomingSolTx()]])),
+      dispatcher: new AlertDispatcher({
+        notifiers: [{ channel: "memory", async send() {} }],
+        store,
+        cluster: cluster ?? "mainnet-beta",
+        logger,
+      }),
+      cluster,
+      logger,
+    });
+    service.ensureDefaultGlobalRule({
+      minSolLamports: 100_000_000n,
+      includeFailed: false,
+      cooldownSeconds: 0,
+    });
+    await service.addWallet(walletA, "Treasury");
+
+    await service.processSignature(walletA, sigIn);
+    await service.sendTestAlert(walletA);
+
+    const events = service
+      .getRecentStreamEvents()
+      .filter((event) => event.kind === "tx_dispatched");
+    expect(events).toHaveLength(2);
+    for (const event of events) {
+      expect(event.explorerUrl).toBe(`https://solscan.io/tx/${event.signature}${suffix}`);
+    }
+  });
+
   it("processes RPC transactions, enforces dedupe & rules, preserves monotonic cursors, and notifies channels", async () => {
     const store = trackStore(new SqliteStore(":memory:"));
     const sent: AlertEnvelope[] = [];
