@@ -1,4 +1,4 @@
-import { Bot, type BotConfig, type Context } from "grammy";
+import { Bot, type BotConfig, type Context, GrammyError } from "grammy";
 import { ConflictError, LimitExceededError, ValidationError } from "../domain/errors.js";
 import {
   formatDisplaySol,
@@ -107,6 +107,47 @@ function resolveWalletTarget(rawTarget: string, store: SqliteStore): WatchedWall
 
   const lower = trimmed.toLowerCase();
   return wallets.find((w) => w.label?.toLowerCase() === lower) ?? null;
+}
+
+async function editWalletKeyboard(
+  ctx: Context,
+  address: WatchedWallet["address"],
+  nextEnabled: boolean | null,
+): Promise<boolean> {
+  const message = ctx.callbackQuery?.message;
+  if (!message || !("reply_markup" in message) || !message.reply_markup) {
+    return false;
+  }
+
+  const rows = message.reply_markup.inline_keyboard;
+  const inlineKeyboard =
+    nextEnabled === null
+      ? rows.filter(
+          (row) =>
+            !row.some(
+              (button) => "callback_data" in button && button.callback_data === `w:d:${address}`,
+            ),
+        )
+      : rows.map((row) =>
+          row.map((button) =>
+            "callback_data" in button && button.callback_data === `w:t:${address}`
+              ? { ...button, text: `${nextEnabled ? "Pause" : "Resume"} ${shortAddress(address)}` }
+              : button,
+          ),
+        );
+
+  try {
+    await ctx.editMessageReplyMarkup({ reply_markup: { inline_keyboard: inlineKeyboard } });
+  } catch (err) {
+    if (
+      !(err instanceof GrammyError) ||
+      err.error_code !== 400 ||
+      !/message is not modified|MESSAGE_NOT_MODIFIED/i.test(err.description)
+    ) {
+      throw err;
+    }
+  }
+  return true;
 }
 
 export function createTelegramBot(options: TelegramBotOptions): Bot {
@@ -478,7 +519,11 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
       await ctx.answerCallbackQuery({
         text: `${nextEnabled ? "Resumed" : "Paused"} ${shortAddress(address)}`,
       });
-      await ctx.reply(`${nextEnabled ? "Resumed" : "Paused"} alerts for ${shortAddress(address)}.`);
+      if (!(await editWalletKeyboard(ctx, address, nextEnabled))) {
+        await ctx.reply(
+          `${nextEnabled ? "Resumed" : "Paused"} alerts for ${shortAddress(address)}.`,
+        );
+      }
       return;
     }
 
@@ -492,7 +537,7 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
       await ctx.answerCallbackQuery({
         text: removed ? `Removed ${shortAddress(address)}` : "Wallet not found.",
       });
-      if (removed) {
+      if (removed && !(await editWalletKeyboard(ctx, address, null))) {
         await ctx.reply(`Stopped watching ${shortAddress(address)}.`);
       }
       return;
